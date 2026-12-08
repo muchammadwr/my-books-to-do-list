@@ -64,7 +64,7 @@ const PROJECTS_DATA = [
   {
     id: "bike-sharing-demand",
     number: "04",
-    title: "Bike Sharing Demand Analysis",
+    title: "Financial Performance Analysis – PT Nusantara Retail Indonesia",
     category: "Forecasting",
     summary:
       "Temporal demand exploration and interactive Streamlit web application analyzing hourly, seasonal, and weather-driven urban bike rental patterns.",
