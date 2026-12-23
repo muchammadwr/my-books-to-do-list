@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", Cambria, serif;
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: #f7f4ef;
+  --foreground: #1f1d1a;
+  --card: #ffffff;
+  --card-foreground: #1f1d1a;
+  --popover: #ffffff;
+  --popover-foreground: #1f1d1a;
+  --primary: #2f5d50;
+  --primary-foreground: #ffffff;
+  --secondary: #e6f0ec;
+  --secondary-foreground: #2f5d50;
+  --muted: #f0ebe3;
+  --muted-foreground: #665f56;
+  --accent: #f0ebe3;
+  --accent-foreground: #1f1d1a;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: #e4ddd2;
+  --input: #e4ddd2;
+  --ring: #2f5d50;
+}
+
+.dark {
+  --background: #141619;
+  --foreground: #f3f1ec;
+  --card: #1d2126;
+  --card-foreground: #f3f1ec;
+  --popover: #1d2126;
+  --popover-foreground: #f3f1ec;
+  --primary: #4ca38a;
+  --primary-foreground: #0f1714;
+  --secondary: rgba(76, 163, 138, 0.16);
+  --secondary-foreground: #4ca38a;
+  --muted: #262b32;
+  --muted-foreground: #a1a8b3;
+  --accent: #262b32;
+  --accent-foreground: #f3f1ec;
+  --destructive: #f87171;
+  --destructive-foreground: #1a0b0b;
+  --border: #323842;
+  --input: #323842;
+  --ring: #4ca38a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased min-h-screen;
+  }
+}
