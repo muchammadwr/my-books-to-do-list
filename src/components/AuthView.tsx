@@ -106,7 +106,7 @@ export function AuthView({
             <span className="inline-flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
               <BookOpen className="size-4" />
             </span>
-            <span>FolioRead</span>
+            <span>myFolio</span>
           </div>
 
           <Button
@@ -137,12 +137,12 @@ export function AuthView({
               <BookOpen className="size-5" />
             </div>
             <h1 className="font-serif text-2xl font-bold tracking-tight">
-              {mode === "login" ? "Sign in to FolioRead" : "Create your account"}
+              {mode === "login" ? "Sign in to myFolio" : "Create your account"}
             </h1>
             <p className="text-xs text-muted-foreground">
               {mode === "login"
-                ? "Manage your personal library, reading progress, and summaries."
-                : "Set up a private reading library stored right in your browser."}
+                ? "Track your reading habits, book summaries, and personal finances."
+                : "Set up a private workspace stored right in your browser."}
             </p>
           </div>
 

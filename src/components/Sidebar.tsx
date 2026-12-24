@@ -1,56 +1,98 @@
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import {
+  ArrowLeftRight,
   Bookmark,
   BookMarked,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Download,
+  LayoutDashboard,
   Library,
   LogOut,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  PiggyBank,
   Plus,
+  PlusCircle,
   Sun,
   Upload,
+  Wallet,
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import type { FilterOption, SessionUser, ThemeMode } from "@/types/book"
+import type { SessionUser, ThemeMode } from "@/types/book"
+import type {
+  BooksSection,
+  FinanceSection,
+  MainSection,
+} from "@/types/finance"
 
 interface SidebarProps {
   user: SessionUser
   theme: ThemeMode
   collapsed: boolean
   mobileOpen: boolean
-  activeFilter: FilterOption
-  isFormView: boolean
-  counts: {
+  mainSection: MainSection
+  financeSection: FinanceSection
+  booksSection: BooksSection
+  bookCounts: {
     all: number
     reading: number
     want: number
     completed: number
   }
+  txCount: number
   onToggleCollapse: () => void
   onCloseMobile: () => void
-  onSelectFilter: (filter: FilterOption) => void
-  onAddBook: () => void
+  onSelectFinance: (sub: FinanceSection) => void
+  onSelectBooks: (sub: BooksSection) => void
   onExport: () => void
   onImport: (file: File) => void
   onToggleTheme: () => void
   onLogout: () => void
 }
 
-const NAV_ITEMS: {
-  value: FilterOption
+const FINANCIAL_SUBNAV: {
+  value: FinanceSection
+  label: string
+  icon: typeof LayoutDashboard
+}[] = [
+  { value: "overview", label: "Overview", icon: LayoutDashboard },
+  { value: "transactions", label: "Transactions", icon: ArrowLeftRight },
+  { value: "add", label: "Add Entry", icon: PlusCircle },
+  { value: "budgets", label: "Budgets", icon: PiggyBank },
+]
+
+const BOOKS_SUBNAV: {
+  value: BooksSection
   label: string
   icon: typeof Library
+  countKey?: "all" | "reading" | "want" | "completed"
 }[] = [
-  { value: "all", label: "All Books", icon: Library },
-  { value: "reading", label: "Reading Now", icon: BookMarked },
-  { value: "want", label: "Want to Read", icon: Bookmark },
-  { value: "completed", label: "Completed", icon: CheckCircle2 },
+  { value: "all", label: "All Books", icon: Library, countKey: "all" },
+  {
+    value: "reading",
+    label: "Reading Now",
+    icon: BookMarked,
+    countKey: "reading",
+  },
+  {
+    value: "want",
+    label: "Want to Read",
+    icon: Bookmark,
+    countKey: "want",
+  },
+  {
+    value: "completed",
+    label: "Completed",
+    icon: CheckCircle2,
+    countKey: "completed",
+  },
+  { value: "add", label: "Add Book", icon: Plus },
 ]
 
 export function Sidebar({
@@ -58,19 +100,23 @@ export function Sidebar({
   theme,
   collapsed,
   mobileOpen,
-  activeFilter,
-  isFormView,
-  counts,
+  mainSection,
+  financeSection,
+  booksSection,
+  bookCounts,
+  txCount,
   onToggleCollapse,
   onCloseMobile,
-  onSelectFilter,
-  onAddBook,
+  onSelectFinance,
+  onSelectBooks,
   onExport,
   onImport,
   onToggleTheme,
   onLogout,
 }: SidebarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [financeOpen, setFinanceOpen] = useState(true)
+  const [booksOpen, setBooksOpen] = useState(true)
   const initial = (user.name || "R").trim().charAt(0).toUpperCase()
 
   function renderContent(isMobileDrawer = false) {
@@ -90,7 +136,7 @@ export function Sidebar({
               <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
                 <BookOpen className="size-4" />
               </span>
-              <span className="truncate">FolioRead</span>
+              <span className="truncate">myFolio</span>
             </div>
           )}
 
@@ -122,76 +168,165 @@ export function Sidebar({
           )}
         </div>
 
-        {/* Scrollable Nav */}
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-2.5 py-4">
-          {/* Primary Action */}
-          <Button
-            type="button"
-            onClick={() => {
-              onAddBook()
-              if (isMobileDrawer) onCloseMobile()
-            }}
-            size={isMini ? "icon" : "default"}
-            className={cn(isMini ? "mx-auto" : "w-full justify-start")}
-            title="Add Book"
-            aria-label="Add Book"
-          >
-            <Plus className="size-4 shrink-0" />
-            {!isMini && <span>Add Book</span>}
-          </Button>
-
-          {/* Library Filters */}
-          <nav className="grid gap-1" aria-label="Library navigation">
-            {!isMini && (
-              <span className="px-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Library
+        {/* Scrollable Navigation Groups */}
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-2.5 py-4">
+          {/* GROUP 1: FINANCIAL */}
+          <div className="grid gap-1">
+            <button
+              type="button"
+              title="Financial"
+              onClick={() => {
+                if (isMini) {
+                  onSelectFinance("overview")
+                  if (isMobileDrawer) onCloseMobile()
+                } else {
+                  setFinanceOpen((prev) => !prev)
+                }
+              }}
+              className={cn(
+                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors cursor-pointer",
+                isMini ? "justify-center px-0" : "justify-between",
+                mainSection === "financial"
+                  ? "text-primary bg-primary/8"
+                  : "text-foreground hover:bg-muted"
+              )}
+            >
+              <span className="inline-flex items-center gap-2.5 min-w-0">
+                <Wallet className="size-4 shrink-0" />
+                {!isMini && <span className="truncate">Financial</span>}
               </span>
-            )}
-            {NAV_ITEMS.map(({ value, label, icon: Icon }) => {
-              const active = !isFormView && activeFilter === value
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  title={label}
-                  onClick={() => {
-                    onSelectFilter(value)
-                    if (isMobileDrawer) onCloseMobile()
-                  }}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors cursor-pointer",
-                    isMini ? "justify-center px-0" : "justify-between",
-                    active
-                      ? "bg-secondary text-secondary-foreground font-semibold"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  <span className="inline-flex items-center gap-2.5 min-w-0">
-                    <Icon className="size-4 shrink-0" />
-                    {!isMini && <span className="truncate">{label}</span>}
-                  </span>
-                  {!isMini && (
-                    <span
+              {!isMini &&
+                (financeOpen ? (
+                  <ChevronDown className="size-3.5 opacity-60 shrink-0" />
+                ) : (
+                  <ChevronRight className="size-3.5 opacity-60 shrink-0" />
+                ))}
+            </button>
+
+            {!isMini && financeOpen && (
+              <div className="ml-3.5 pl-2.5 border-l border-border grid gap-0.5 mt-0.5">
+                {FINANCIAL_SUBNAV.map(({ value, label, icon: Icon }) => {
+                  const active =
+                    mainSection === "financial" && financeSection === value
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => {
+                        onSelectFinance(value)
+                        if (isMobileDrawer) onCloseMobile()
+                      }}
                       className={cn(
-                        "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                        "flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors cursor-pointer",
                         active
-                          ? "bg-primary/15 text-primary"
-                          : "bg-muted text-muted-foreground"
+                          ? "bg-secondary text-secondary-foreground font-semibold"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
                       )}
                     >
-                      {counts[value]}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </nav>
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <Icon className="size-3.5 shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </span>
+                      {value === "transactions" && txCount > 0 && (
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+                            active
+                              ? "bg-primary/15 text-primary"
+                              : "bg-muted text-muted-foreground"
+                          )}
+                        >
+                          {txCount}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
 
-          {/* Data Tools */}
+          {/* GROUP 2: BOOKS */}
           <div className="grid gap-1">
+            <button
+              type="button"
+              title="Books"
+              onClick={() => {
+                if (isMini) {
+                  onSelectBooks("all")
+                  if (isMobileDrawer) onCloseMobile()
+                } else {
+                  setBooksOpen((prev) => !prev)
+                }
+              }}
+              className={cn(
+                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors cursor-pointer",
+                isMini ? "justify-center px-0" : "justify-between",
+                mainSection === "books"
+                  ? "text-primary bg-primary/8"
+                  : "text-foreground hover:bg-muted"
+              )}
+            >
+              <span className="inline-flex items-center gap-2.5 min-w-0">
+                <BookOpen className="size-4 shrink-0" />
+                {!isMini && <span className="truncate">Books</span>}
+              </span>
+              {!isMini &&
+                (booksOpen ? (
+                  <ChevronDown className="size-3.5 opacity-60 shrink-0" />
+                ) : (
+                  <ChevronRight className="size-3.5 opacity-60 shrink-0" />
+                ))}
+            </button>
+
+            {!isMini && booksOpen && (
+              <div className="ml-3.5 pl-2.5 border-l border-border grid gap-0.5 mt-0.5">
+                {BOOKS_SUBNAV.map(({ value, label, icon: Icon, countKey }) => {
+                  const active =
+                    mainSection === "books" && booksSection === value
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => {
+                        onSelectBooks(value)
+                        if (isMobileDrawer) onCloseMobile()
+                      }}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors cursor-pointer",
+                        active
+                          ? "bg-secondary text-secondary-foreground font-semibold"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <Icon className="size-3.5 shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </span>
+                      {countKey && (
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+                            active
+                              ? "bg-primary/15 text-primary"
+                              : "bg-muted text-muted-foreground"
+                          )}
+                        >
+                          {bookCounts[countKey]}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* DATA UTILITIES */}
+          <div className="mt-auto pt-3 border-t grid gap-1">
             {!isMini && (
-              <span className="px-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Data
+              <span className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Backup
               </span>
             )}
             <button
@@ -199,11 +334,11 @@ export function Sidebar({
               onClick={onExport}
               title="Export JSON"
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer",
+                "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer",
                 isMini && "justify-center px-0"
               )}
             >
-              <Download className="size-4 shrink-0" />
+              <Download className="size-3.5 shrink-0" />
               {!isMini && <span className="truncate">Export JSON</span>}
             </button>
 
@@ -212,11 +347,11 @@ export function Sidebar({
               onClick={() => fileInputRef.current?.click()}
               title="Import JSON"
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer",
+                "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer",
                 isMini && "justify-center px-0"
               )}
             >
-              <Upload className="size-4 shrink-0" />
+              <Upload className="size-3.5 shrink-0" />
               {!isMini && <span className="truncate">Import JSON</span>}
             </button>
             <input
@@ -240,7 +375,7 @@ export function Sidebar({
             onClick={onToggleTheme}
             title={theme === "dark" ? "Light mode" : "Dark mode"}
             className={cn(
-              "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer",
+              "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer",
               isMini && "justify-center px-0"
             )}
           >
@@ -283,7 +418,7 @@ export function Sidebar({
             onClick={onLogout}
             title="Sign Out"
             className={cn(
-              "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 cursor-pointer",
+              "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 cursor-pointer",
               isMini && "justify-center px-0"
             )}
           >

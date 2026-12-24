@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select"
 import { BookCard } from "@/components/BookCard"
 import { BookFormPanel } from "@/components/BookFormPanel"
+import { FinanceView } from "@/components/FinanceView"
 import { ReaderStudioDialog } from "@/components/ReaderStudioDialog"
 import { Sidebar } from "@/components/Sidebar"
 import {
@@ -35,6 +36,16 @@ import {
   loadSampleBooks,
   updateBook,
 } from "@/lib/storage"
+import {
+  addTransaction,
+  deleteTransaction,
+  getBudgets,
+  getTransactions,
+  loadSampleFinanceData,
+  saveBudgets,
+  updateTransaction,
+  upsertBudget,
+} from "@/lib/financeStorage"
 import type {
   Book,
   BookInput,
@@ -43,6 +54,14 @@ import type {
   SortOption,
   ThemeMode,
 } from "@/types/book"
+import type {
+  BooksSection,
+  CategoryBudget,
+  FinanceSection,
+  MainSection,
+  Transaction,
+  TransactionInput,
+} from "@/types/finance"
 
 interface DashboardViewProps {
   user: SessionUser
@@ -51,7 +70,7 @@ interface DashboardViewProps {
   onLogout: () => void
 }
 
-const SECTION_TITLES: Record<FilterOption, string> = {
+const BOOK_SECTION_TITLES: Record<FilterOption, string> = {
   all: "All Books",
   reading: "Reading Now",
   want: "Want to Read",
@@ -64,28 +83,43 @@ export function DashboardView({
   onToggleTheme,
   onLogout,
 }: DashboardViewProps) {
+  // Books state
   const [books, setBooks] = useState<Book[]>(() => getBooks(user.id))
-  const [filter, setFilter] = useState<FilterOption>("all")
   const [search, setSearch] = useState("")
   const [sort, setSort] = useState<SortOption>("updated")
-
-  // Sidebar states
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-
-  // Workspace view states (Library vs inline CRUD Form)
-  const [workspaceView, setWorkspaceView] = useState<"library" | "form">(
-    "library"
-  )
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [readingBookId, setReadingBookId] = useState<string | null>(null)
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null)
+
+  // Financial state
+  const [transactions, setTransactions] = useState<Transaction[]>(() =>
+    getTransactions(user.id)
+  )
+  const [budgets, setBudgets] = useState<CategoryBudget[]>(() =>
+    getBudgets(user.id)
+  )
+
+  // Navigation state
+  const [mainSection, setMainSection] = useState<MainSection>("books")
+  const [financeSection, setFinanceSection] =
+    useState<FinanceSection>("overview")
+  const [booksSection, setBooksSection] = useState<BooksSection>("all")
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   function refreshBooks() {
     setBooks(getBooks(user.id))
   }
 
-  const stats = useMemo(() => {
+  function refreshFinance() {
+    setTransactions(getTransactions(user.id))
+    setBudgets(getBudgets(user.id))
+  }
+
+  const bookFilter: FilterOption =
+    booksSection === "add" ? "all" : booksSection
+
+  const bookStats = useMemo(() => {
     const total = books.length
     const reading = books.filter((b) => b.status === "reading").length
     const want = books.filter((b) => b.status === "want").length
@@ -99,7 +133,7 @@ export function DashboardView({
   const filteredBooks = useMemo(() => {
     const q = search.trim().toLowerCase()
     const list = books.filter((book) => {
-      if (filter !== "all" && book.status !== filter) return false
+      if (bookFilter !== "all" && book.status !== bookFilter) return false
       if (!q) return true
       return (
         book.title.toLowerCase().includes(q) ||
@@ -117,21 +151,38 @@ export function DashboardView({
       if (sort === "rating") return (b.rating || 0) - (a.rating || 0)
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     })
-  }, [books, filter, search, sort])
+  }, [books, bookFilter, search, sort])
 
   const activeReadingBook = useMemo(
     () => books.find((b) => b.id === readingBookId) ?? null,
     [books, readingBookId]
   )
 
-  function openAddForm() {
-    setEditingBook(null)
-    setWorkspaceView("form")
+  // ==================== NAVIGATION HANDLERS ====================
+  function handleSelectFinance(sub: FinanceSection) {
+    setMainSection("financial")
+    setFinanceSection(sub)
   }
 
-  function openEditForm(book: Book) {
+  function handleSelectBooks(sub: BooksSection) {
+    setMainSection("books")
+    if (sub === "add") {
+      setEditingBook(null)
+    }
+    setBooksSection(sub)
+  }
+
+  // ==================== BOOK CRUD ====================
+  function openAddBookForm() {
+    setMainSection("books")
+    setEditingBook(null)
+    setBooksSection("add")
+  }
+
+  function openEditBookForm(book: Book) {
+    setMainSection("books")
     setEditingBook(book)
-    setWorkspaceView("form")
+    setBooksSection("add")
   }
 
   function handleSaveBook(data: BookInput, existingId?: string) {
@@ -144,7 +195,7 @@ export function DashboardView({
     }
     refreshBooks()
     setEditingBook(null)
-    setWorkspaceView("library")
+    setBooksSection("all")
   }
 
   function handleUpdateBook(bookId: string, updates: Partial<BookInput>) {
@@ -165,7 +216,7 @@ export function DashboardView({
     refreshBooks()
   }
 
-  function handleConfirmDelete() {
+  function handleConfirmDeleteBook() {
     if (!bookToDelete) return
     deleteBook(user.id, bookToDelete.id)
     setBookToDelete(null)
@@ -173,18 +224,51 @@ export function DashboardView({
     toast.success("Book deleted")
   }
 
-  function handleLoadSamples() {
+  function handleLoadSampleBooks() {
     loadSampleBooks(user.id)
     refreshBooks()
     toast.success("Sample books added to your library")
   }
 
+  // ==================== FINANCIAL CRUD ====================
+  function handleAddTransaction(data: TransactionInput) {
+    addTransaction(user.id, data)
+    refreshFinance()
+  }
+
+  function handleUpdateTransaction(
+    id: string,
+    updates: Partial<TransactionInput>
+  ) {
+    updateTransaction(user.id, id, updates)
+    refreshFinance()
+  }
+
+  function handleDeleteTransaction(id: string) {
+    deleteTransaction(user.id, id)
+    refreshFinance()
+  }
+
+  function handleUpsertBudget(category: string, limit: number) {
+    const next = upsertBudget(user.id, category, limit)
+    setBudgets(next)
+  }
+
+  function handleLoadSampleFinance() {
+    loadSampleFinanceData(user.id)
+    refreshFinance()
+    toast.success("Sample financial data loaded")
+  }
+
+  // ==================== BACKUP EXPORT / IMPORT ====================
   function handleExport() {
     const payload = {
-      app: "FolioRead",
+      app: "myFolio",
       exportedAt: new Date().toISOString(),
       user: user.name,
       books,
+      transactions,
+      budgets,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json",
@@ -192,10 +276,10 @@ export function DashboardView({
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `folioread-library-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `myfolio-backup-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     URL.revokeObjectURL(url)
-    toast.success("Library exported as JSON")
+    toast.success("Backup exported as JSON")
   }
 
   function handleImport(file: File) {
@@ -204,19 +288,42 @@ export function DashboardView({
       try {
         const parsed = JSON.parse(String(reader.result))
         const importedBooks = Array.isArray(parsed) ? parsed : parsed.books
-        if (!Array.isArray(importedBooks)) throw new Error("Invalid format")
+        const importedTx = Array.isArray(parsed?.transactions)
+          ? parsed.transactions
+          : []
+        const importedBudgets = Array.isArray(parsed?.budgets)
+          ? parsed.budgets
+          : []
 
-        let count = 0
-        importedBooks.forEach((b) => {
-          if (b && b.title && b.author) {
-            addBook(user.id, b as BookInput)
-            count += 1
+        let bookCount = 0
+        if (Array.isArray(importedBooks)) {
+          importedBooks.forEach((b) => {
+            if (b && b.title && b.author) {
+              addBook(user.id, b as BookInput)
+              bookCount += 1
+            }
+          })
+        }
+
+        let txCount = 0
+        importedTx.forEach((t: TransactionInput) => {
+          if (t && t.title && t.amount) {
+            addTransaction(user.id, t)
+            txCount += 1
           }
         })
+
+        if (importedBudgets.length > 0) {
+          saveBudgets(user.id, importedBudgets as CategoryBudget[])
+        }
+
         refreshBooks()
-        toast.success(`Imported ${count} book${count === 1 ? "" : "s"}`)
+        refreshFinance()
+        toast.success(
+          `Imported ${bookCount} book${bookCount === 1 ? "" : "s"} and ${txCount} transaction${txCount === 1 ? "" : "s"}`
+        )
       } catch {
-        toast.error("Could not import file. Please use a valid FolioRead JSON.")
+        toast.error("Could not import file. Please use a valid myFolio JSON.")
       }
     }
     reader.readAsText(file)
@@ -230,21 +337,20 @@ export function DashboardView({
         theme={theme}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}
-        activeFilter={filter}
-        isFormView={workspaceView === "form"}
-        counts={{
-          all: stats.total,
-          reading: stats.reading,
-          want: stats.want,
-          completed: stats.completed,
+        mainSection={mainSection}
+        financeSection={financeSection}
+        booksSection={booksSection}
+        bookCounts={{
+          all: bookStats.total,
+          reading: bookStats.reading,
+          want: bookStats.want,
+          completed: bookStats.completed,
         }}
+        txCount={transactions.length}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        onSelectFilter={(nextFilter) => {
-          setFilter(nextFilter)
-          setWorkspaceView("library")
-        }}
-        onAddBook={openAddForm}
+        onSelectFinance={handleSelectFinance}
+        onSelectBooks={handleSelectBooks}
         onExport={handleExport}
         onImport={handleImport}
         onToggleTheme={onToggleTheme}
@@ -269,23 +375,43 @@ export function DashboardView({
               <span className="inline-flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <BookOpen className="size-3.5" />
               </span>
-              <span>FolioRead</span>
+              <span>myFolio</span>
             </div>
           </div>
 
-          <Button type="button" size="sm" onClick={openAddForm}>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() =>
+              mainSection === "financial"
+                ? handleSelectFinance("add")
+                : openAddBookForm()
+            }
+          >
             <Plus className="size-4" />
             Add
           </Button>
         </header>
 
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-8 pb-14">
-          {workspaceView === "form" ? (
+          {mainSection === "financial" ? (
+            <FinanceView
+              section={financeSection}
+              transactions={transactions}
+              budgets={budgets}
+              onChangeSection={setFinanceSection}
+              onAddTransaction={handleAddTransaction}
+              onUpdateTransaction={handleUpdateTransaction}
+              onDeleteTransaction={handleDeleteTransaction}
+              onUpsertBudget={handleUpsertBudget}
+              onLoadSamples={handleLoadSampleFinance}
+            />
+          ) : booksSection === "add" ? (
             <BookFormPanel
               book={editingBook}
               onCancel={() => {
                 setEditingBook(null)
-                setWorkspaceView("library")
+                setBooksSection("all")
               }}
               onSave={handleSaveBook}
             />
@@ -295,7 +421,7 @@ export function DashboardView({
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight">
-                    {SECTION_TITLES[filter]}
+                    {BOOK_SECTION_TITLES[bookFilter]}
                   </h1>
                   <p className="text-sm text-muted-foreground">
                     {filteredBooks.length}{" "}
@@ -303,7 +429,7 @@ export function DashboardView({
                   </p>
                 </div>
 
-                <Button type="button" onClick={openAddForm}>
+                <Button type="button" onClick={openAddBookForm}>
                   <Plus className="size-4" />
                   Add Book
                 </Button>
@@ -319,7 +445,7 @@ export function DashboardView({
                     Total Books
                   </span>
                   <strong className="text-3xl font-extrabold tracking-tight">
-                    {stats.total}
+                    {bookStats.total}
                   </strong>
                 </Card>
                 <Card className="p-4 sm:p-5 gap-1">
@@ -327,7 +453,7 @@ export function DashboardView({
                     Reading Now
                   </span>
                   <strong className="text-3xl font-extrabold tracking-tight text-amber-600 dark:text-amber-400">
-                    {stats.reading}
+                    {bookStats.reading}
                   </strong>
                 </Card>
                 <Card className="p-4 sm:p-5 gap-1">
@@ -335,7 +461,7 @@ export function DashboardView({
                     Completed
                   </span>
                   <strong className="text-3xl font-extrabold tracking-tight text-emerald-700 dark:text-emerald-400">
-                    {stats.completed}
+                    {bookStats.completed}
                   </strong>
                 </Card>
                 <Card className="p-4 sm:p-5 gap-1">
@@ -343,7 +469,7 @@ export function DashboardView({
                     Summaries Written
                   </span>
                   <strong className="text-3xl font-extrabold tracking-tight text-blue-700 dark:text-blue-400">
-                    {stats.summaries}
+                    {bookStats.summaries}
                   </strong>
                 </Card>
               </section>
@@ -393,7 +519,7 @@ export function DashboardView({
                       key={book.id}
                       book={book}
                       onRead={(b) => setReadingBookId(b.id)}
-                      onEdit={openEditForm}
+                      onEdit={openEditBookForm}
                       onDelete={(b) => setBookToDelete(b)}
                     />
                   ))}
@@ -414,7 +540,7 @@ export function DashboardView({
                       : "Try adjusting your search or sidebar filter selection."}
                   </p>
                   <div className="flex flex-wrap justify-center gap-3">
-                    <Button type="button" onClick={openAddForm}>
+                    <Button type="button" onClick={openAddBookForm}>
                       <Plus className="size-4" />
                       Add Your First Book
                     </Button>
@@ -422,7 +548,7 @@ export function DashboardView({
                       <Button
                         type="button"
                         variant="secondary"
-                        onClick={handleLoadSamples}
+                        onClick={handleLoadSampleBooks}
                       >
                         Load Sample Books
                       </Button>
@@ -447,7 +573,7 @@ export function DashboardView({
         onDeleteNote={handleDeleteNote}
       />
 
-      {/* Delete Confirmation Dialog */}
+      {/* Delete Book Confirmation Dialog */}
       <AlertDialog
         open={Boolean(bookToDelete)}
         onOpenChange={(open) => {
@@ -465,7 +591,7 @@ export function DashboardView({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmDelete}>
+            <AlertDialogAction onClick={handleConfirmDeleteBook}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
