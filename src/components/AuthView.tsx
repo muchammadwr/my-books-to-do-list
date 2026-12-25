@@ -343,61 +343,7 @@ export function AuthView({
           </Tabs>
         </Card>
 
-        {/* Sample Accounts Panel */}
-        <Card className="w-full max-w-[460px] p-5 gap-3 rounded-2xl">
-          <div className="space-y-0.5">
-            <h2 className="text-sm font-semibold">Akun Sampel (Uji Coba)</h2>
-            <p className="text-xs text-muted-foreground">
-              Pilih salah satu akun di bawah untuk masuk otomatis atau salin
-              kredensialnya ke form login.
-            </p>
-          </div>
 
-          <div className="grid gap-2.5">
-            {SAMPLE_ACCOUNTS.map((acc) => (
-              <div
-                key={acc.role}
-                className="flex items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <Badge
-                      variant={
-                        acc.role === "admin"
-                          ? "default"
-                          : acc.role === "finance"
-                            ? "reading"
-                            : "secondary"
-                      }
-                      className="gap-1"
-                    >
-                      {getRoleIcon(acc.role)}
-                      {acc.label}
-                    </Badge>
-                  </div>
-                  <div className="text-[11px] font-mono text-foreground truncate">
-                    {acc.email} / {acc.password}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground leading-snug">
-                    {acc.description}
-                  </p>
-                </div>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={submitting}
-                  onClick={() => handleSampleLogin(acc.role)}
-                  className="shrink-0"
-                >
-                  <LogIn className="size-3.5" />
-                  Masuk
-                </Button>
-              </div>
-            ))}
-          </div>
-        </Card>
       </main>
     </div>
   )
