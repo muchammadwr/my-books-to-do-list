@@ -4,14 +4,10 @@ import {
   BookOpen,
   Eye,
   EyeOff,
-  LogIn,
   Moon,
-  ShieldCheck,
   Sun,
-  Wallet,
 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -24,12 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-  loginSampleAccount,
-  loginUser,
-  registerUser,
-  SAMPLE_ACCOUNTS,
-} from "@/lib/storage"
+import { loginUser, registerUser } from "@/lib/storage"
 import type { SessionUser, ThemeMode, UserRole } from "@/types/book"
 
 interface AuthViewProps {
@@ -100,27 +91,6 @@ export function AuthView({
     } finally {
       setSubmitting(false)
     }
-  }
-
-  async function handleSampleLogin(role: UserRole) {
-    setError("")
-    setSubmitting(true)
-    try {
-      const user = await loginSampleAccount(role)
-      onAuthenticated(user)
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not sign in to sample account."
-      )
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  function getRoleIcon(role: UserRole) {
-    if (role === "reader") return <BookOpen className="size-3.5" />
-    if (role === "finance") return <Wallet className="size-3.5" />
-    return <ShieldCheck className="size-3.5" />
   }
 
   return (
