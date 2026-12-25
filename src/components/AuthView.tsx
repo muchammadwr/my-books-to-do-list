@@ -4,17 +4,33 @@ import {
   BookOpen,
   Eye,
   EyeOff,
+  LogIn,
   Moon,
+  ShieldCheck,
   Sun,
+  Wallet,
 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { loginDemoUser, loginUser, registerUser } from "@/lib/storage"
-import type { SessionUser, ThemeMode } from "@/types/book"
+import {
+  loginSampleAccount,
+  loginUser,
+  registerUser,
+  SAMPLE_ACCOUNTS,
+} from "@/lib/storage"
+import type { SessionUser, ThemeMode, UserRole } from "@/types/book"
 
 interface AuthViewProps {
   theme: ThemeMode
@@ -39,6 +55,7 @@ export function AuthView({
   // Register state
   const [registerName, setRegisterName] = useState("")
   const [registerEmail, setRegisterEmail] = useState("")
+  const [registerRole, setRegisterRole] = useState<UserRole>("reader")
   const [registerPassword, setRegisterPassword] = useState("")
   const [registerConfirm, setRegisterConfirm] = useState("")
   const [showRegisterPassword, setShowRegisterPassword] = useState(false)
@@ -75,6 +92,7 @@ export function AuthView({
         name: registerName,
         email: registerEmail,
         password: registerPassword,
+        role: registerRole,
       })
       onAuthenticated(user)
     } catch (err) {
@@ -84,17 +102,25 @@ export function AuthView({
     }
   }
 
-  async function handleDemoLogin() {
+  async function handleSampleLogin(role: UserRole) {
     setError("")
     setSubmitting(true)
     try {
-      const user = await loginDemoUser()
+      const user = await loginSampleAccount(role)
       onAuthenticated(user)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load demo account.")
+      setError(
+        err instanceof Error ? err.message : "Could not sign in to sample account."
+      )
     } finally {
       setSubmitting(false)
     }
+  }
+
+  function getRoleIcon(role: UserRole) {
+    if (role === "reader") return <BookOpen className="size-3.5" />
+    if (role === "finance") return <Wallet className="size-3.5" />
+    return <ShieldCheck className="size-3.5" />
   }
 
   return (
@@ -126,12 +152,12 @@ export function AuthView({
         </div>
       </header>
 
-      {/* Centered Login Card */}
+      {/* Centered Login Area */}
       <main
-        className="flex flex-1 items-center justify-center px-4 py-10"
+        className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-10"
         aria-label="Authentication"
       >
-        <Card className="w-full max-w-[440px] p-6 sm:p-8 shadow-lg rounded-2xl">
+        <Card className="w-full max-w-[460px] p-6 sm:p-8 shadow-lg rounded-2xl">
           <div className="text-center space-y-2 mb-5">
             <div className="mx-auto inline-flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
               <BookOpen className="size-5" />
@@ -170,7 +196,7 @@ export function AuthView({
                   <Input
                     id="login-email"
                     type="email"
-                    placeholder="reader@example.com"
+                    placeholder="reader@myfolio.app"
                     autoComplete="email"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
@@ -209,26 +235,6 @@ export function AuthView({
                 <Button type="submit" className="w-full" disabled={submitting}>
                   Sign In
                 </Button>
-
-                <div className="flex items-center gap-3 text-xs text-muted-foreground my-0.5">
-                  <span className="h-px flex-1 bg-border" />
-                  <span>or try instantly</span>
-                  <span className="h-px flex-1 bg-border" />
-                </div>
-
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full"
-                  onClick={handleDemoLogin}
-                  disabled={submitting}
-                >
-                  Continue with Demo Account
-                </Button>
-
-                <p className="text-center text-xs text-muted-foreground">
-                  Demo account comes pre-loaded with sample books and summaries.
-                </p>
               </form>
             </TabsContent>
 
@@ -262,6 +268,29 @@ export function AuthView({
                     onChange={(e) => setRegisterEmail(e.target.value)}
                     required
                   />
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="register-role">Role / Akses</Label>
+                  <Select
+                    value={registerRole}
+                    onValueChange={(v) => setRegisterRole(v as UserRole)}
+                  >
+                    <SelectTrigger id="register-role">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="reader">
+                        Pembaca (Books Dashboard)
+                      </SelectItem>
+                      <SelectItem value="finance">
+                        Keuangan (Financial Dashboard)
+                      </SelectItem>
+                      <SelectItem value="admin">
+                        Admin (Akses Semua Dashboard)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="grid gap-1.5">
@@ -312,6 +341,62 @@ export function AuthView({
               </form>
             </TabsContent>
           </Tabs>
+        </Card>
+
+        {/* Sample Accounts Panel */}
+        <Card className="w-full max-w-[460px] p-5 gap-3 rounded-2xl">
+          <div className="space-y-0.5">
+            <h2 className="text-sm font-semibold">Akun Sampel (Uji Coba)</h2>
+            <p className="text-xs text-muted-foreground">
+              Pilih salah satu akun di bawah untuk masuk otomatis atau salin
+              kredensialnya ke form login.
+            </p>
+          </div>
+
+          <div className="grid gap-2.5">
+            {SAMPLE_ACCOUNTS.map((acc) => (
+              <div
+                key={acc.role}
+                className="flex items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <Badge
+                      variant={
+                        acc.role === "admin"
+                          ? "default"
+                          : acc.role === "finance"
+                            ? "reading"
+                            : "secondary"
+                      }
+                      className="gap-1"
+                    >
+                      {getRoleIcon(acc.role)}
+                      {acc.label}
+                    </Badge>
+                  </div>
+                  <div className="text-[11px] font-mono text-foreground truncate">
+                    {acc.email} / {acc.password}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-snug">
+                    {acc.description}
+                  </p>
+                </div>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={submitting}
+                  onClick={() => handleSampleLogin(acc.role)}
+                  className="shrink-0"
+                >
+                  <LogIn className="size-3.5" />
+                  Masuk
+                </Button>
+              </div>
+            ))}
+          </div>
         </Card>
       </main>
     </div>

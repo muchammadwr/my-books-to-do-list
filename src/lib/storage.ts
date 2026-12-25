@@ -5,7 +5,12 @@ import type {
   SessionUser,
   ThemeMode,
   UserRecord,
+  UserRole,
 } from "@/types/book"
+import {
+  getTransactions,
+  loadSampleFinanceData,
+} from "@/lib/financeStorage"
 
 const KEYS = {
   USERS: "folioread_users_v1",
@@ -13,6 +18,52 @@ const KEYS = {
   BOOKS_PREFIX: "folioread_books_v1_",
   THEME: "folioread_theme_v1",
 } as const
+
+export interface SampleAccount {
+  id: string
+  name: string
+  email: string
+  password: string
+  role: UserRole
+  label: string
+  description: string
+}
+
+export const SAMPLE_ACCOUNTS: SampleAccount[] = [
+  {
+    id: "usr_sample_reader",
+    name: "Wildan (Pembaca)",
+    email: "reader@myfolio.app",
+    password: "reader123",
+    role: "reader",
+    label: "Pembaca",
+    description: "Hanya menampilkan dashboard Books & Reading Tracker.",
+  },
+  {
+    id: "usr_sample_finance",
+    name: "Wildan (Keuangan)",
+    email: "finance@myfolio.app",
+    password: "finance123",
+    role: "finance",
+    label: "Keuangan",
+    description: "Hanya menampilkan dashboard Financial & Budgets.",
+  },
+  {
+    id: "usr_sample_admin",
+    name: "Wildan (Admin)",
+    email: "admin@myfolio.app",
+    password: "admin123",
+    role: "admin",
+    label: "Admin",
+    description: "Akses penuh: Financial dan Books sekaligus.",
+  },
+]
+
+export function roleLabel(role: UserRole): string {
+  if (role === "reader") return "Pembaca"
+  if (role === "finance") return "Keuangan"
+  return "Admin"
+}
 
 const COVER_PALETTES = [
   "linear-gradient(145deg, #2f5d50, #1c3b33)",
@@ -49,7 +100,10 @@ export function pickCoverGradient(seedText = ""): string {
   return COVER_PALETTES[Math.abs(hash) % COVER_PALETTES.length]
 }
 
-async function hashPassword(password: string, salt = "folioread_salt"): Promise<string> {
+async function hashPassword(
+  password: string,
+  salt = "folioread_salt"
+): Promise<string> {
   const input = `${salt}:${password}`
   if (window.crypto && window.crypto.subtle) {
     try {
@@ -97,17 +151,60 @@ function setSession(user: SessionUser): void {
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role,
   })
+}
+
+async function ensureSampleAccountRecord(
+  account: SampleAccount
+): Promise<UserRecord> {
+  let user = findUserByEmail(account.email)
+  if (!user) {
+    const passwordHash = await hashPassword(account.password, account.email)
+    user = {
+      id: account.id,
+      name: account.name,
+      email: account.email,
+      role: account.role,
+      passwordHash,
+      createdAt: new Date().toISOString(),
+    }
+    const users = getUsers()
+    users.push(user)
+    saveUsers(users)
+  }
+
+  // Seed sample data relevant to the role if empty
+  if (account.role === "reader" || account.role === "admin") {
+    if (getBooks(user.id).length === 0) {
+      saveBooks(user.id, createSampleBooks())
+    }
+  }
+  if (account.role === "finance" || account.role === "admin") {
+    if (getTransactions(user.id).length === 0) {
+      loadSampleFinanceData(user.id)
+    }
+  }
+
+  return user
+}
+
+export async function ensureAllSampleAccounts(): Promise<void> {
+  for (const account of SAMPLE_ACCOUNTS) {
+    await ensureSampleAccountRecord(account)
+  }
 }
 
 export async function registerUser({
   name,
   email,
   password,
+  role = "admin",
 }: {
   name: string
   email: string
   password: string
+  role?: UserRole
 }): Promise<SessionUser> {
   const normalizedEmail = String(email || "").trim().toLowerCase()
   const cleanName = String(name || "").trim()
@@ -130,13 +227,19 @@ export async function registerUser({
     id: generateId("usr"),
     name: cleanName,
     email: normalizedEmail,
+    role,
     passwordHash,
     createdAt: new Date().toISOString(),
   }
 
   users.push(user)
   saveUsers(users)
-  const session: SessionUser = { id: user.id, name: user.name, email: user.email }
+  const session: SessionUser = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role,
+  }
   setSession(session)
   return session
 }
@@ -149,6 +252,13 @@ export async function loginUser({
   password: string
 }): Promise<SessionUser> {
   const normalizedEmail = String(email || "").trim().toLowerCase()
+
+  // Auto-seed sample account if logging in manually with sample credentials
+  const sampleMatch = SAMPLE_ACCOUNTS.find((a) => a.email === normalizedEmail)
+  if (sampleMatch) {
+    await ensureSampleAccountRecord(sampleMatch)
+  }
+
   const user = findUserByEmail(normalizedEmail)
   if (!user) {
     throw new Error("No account found with that email.")
@@ -157,37 +267,45 @@ export async function loginUser({
   if (user.passwordHash !== passwordHash) {
     throw new Error("Incorrect password. Please try again.")
   }
-  const session: SessionUser = { id: user.id, name: user.name, email: user.email }
+  const session: SessionUser = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role ?? "admin",
+  }
+  setSession(session)
+  return session
+}
+
+export async function loginSampleAccount(role: UserRole): Promise<SessionUser> {
+  const account = SAMPLE_ACCOUNTS.find((a) => a.role === role)
+  if (!account) {
+    throw new Error("Sample account not found.")
+  }
+  const user = await ensureSampleAccountRecord(account)
+  const session: SessionUser = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: account.role,
+  }
   setSession(session)
   return session
 }
 
 export async function loginDemoUser(): Promise<SessionUser> {
-  const demoEmail = "demo@folioread.app"
-  let user = findUserByEmail(demoEmail)
-  if (!user) {
-    const passwordHash = await hashPassword("demo1234", demoEmail)
-    user = {
-      id: "usr_demo_reader",
-      name: "Demo Reader",
-      email: demoEmail,
-      passwordHash,
-      createdAt: new Date().toISOString(),
-    }
-    const users = getUsers()
-    users.push(user)
-    saveUsers(users)
-  }
-  if (getBooks(user.id).length === 0) {
-    saveBooks(user.id, createSampleBooks())
-  }
-  const session: SessionUser = { id: user.id, name: user.name, email: user.email }
-  setSession(session)
-  return session
+  return loginSampleAccount("admin")
 }
 
 export function getSession(): SessionUser | null {
-  return readJSON<SessionUser | null>(KEYS.SESSION, null)
+  const raw = readJSON<Partial<SessionUser> | null>(KEYS.SESSION, null)
+  if (!raw || !raw.id || !raw.email) return null
+  return {
+    id: raw.id,
+    name: raw.name || "Reader",
+    email: raw.email,
+    role: raw.role ?? "admin",
+  }
 }
 
 export function clearSession(): void {
@@ -210,7 +328,10 @@ export function saveBooks(userId: string, books: Book[]): void {
 export function addBook(userId: string, data: BookInput): Book {
   const books = getBooks(userId)
   const totalPages = Math.max(1, Number(data.totalPages) || 1)
-  const currentPage = Math.min(totalPages, Math.max(0, Number(data.currentPage) || 0))
+  const currentPage = Math.min(
+    totalPages,
+    Math.max(0, Number(data.currentPage) || 0)
+  )
   let status: BookStatus = data.status || "want"
   if (currentPage >= totalPages) status = "completed"
   else if (currentPage > 0 && status === "want") status = "reading"
@@ -291,7 +412,11 @@ export function deleteBook(userId: string, bookId: string): void {
 export function addChapterNote(
   userId: string,
   bookId: string,
-  { chapter, page, content }: { chapter: string; page?: string | number | null; content: string }
+  {
+    chapter,
+    page,
+    content,
+  }: { chapter: string; page?: string | number | null; content: string }
 ): Book | null {
   const books = getBooks(userId)
   const book = books.find((b) => b.id === bookId)
@@ -433,7 +558,9 @@ export function setTheme(theme: ThemeMode): void {
 }
 
 // ==================== HELPERS ====================
-export function calcPercent(book: Pick<Book, "currentPage" | "totalPages">): number {
+export function calcPercent(
+  book: Pick<Book, "currentPage" | "totalPages">
+): number {
   if (!book.totalPages || book.totalPages <= 0) return 0
   return Math.min(100, Math.round((book.currentPage / book.totalPages) * 100))
 }

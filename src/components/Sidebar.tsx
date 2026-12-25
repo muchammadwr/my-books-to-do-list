@@ -22,7 +22,9 @@ import {
   Wallet,
   X,
 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { roleLabel } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 import type { SessionUser, ThemeMode } from "@/types/book"
 import type {
@@ -118,6 +120,8 @@ export function Sidebar({
   const [financeOpen, setFinanceOpen] = useState(true)
   const [booksOpen, setBooksOpen] = useState(true)
   const initial = (user.name || "R").trim().charAt(0).toUpperCase()
+  const canAccessFinance = user.role === "finance" || user.role === "admin"
+  const canAccessBooks = user.role === "reader" || user.role === "admin"
 
   function renderContent(isMobileDrawer = false) {
     const isMini = collapsed && !isMobileDrawer
@@ -171,6 +175,7 @@ export function Sidebar({
         {/* Scrollable Navigation Groups */}
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-2.5 py-4">
           {/* GROUP 1: FINANCIAL */}
+          {canAccessFinance && (
           <div className="grid gap-1">
             <button
               type="button"
@@ -245,8 +250,10 @@ export function Sidebar({
               </div>
             )}
           </div>
+          )}
 
           {/* GROUP 2: BOOKS */}
+          {canAccessBooks && (
           <div className="grid gap-1">
             <button
               type="button"
@@ -321,6 +328,7 @@ export function Sidebar({
               </div>
             )}
           </div>
+          )}
 
           {/* DATA UTILITIES */}
           <div className="mt-auto pt-3 border-t grid gap-1">
@@ -402,12 +410,19 @@ export function Sidebar({
               {initial}
             </span>
             {!isMini && (
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-semibold leading-tight">
-                  {user.name}
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-xs font-semibold leading-tight">
+                    {user.name}
+                  </span>
                 </div>
-                <div className="truncate text-[11px] text-muted-foreground leading-tight">
-                  {user.email}
+                <div className="flex items-center gap-1.5">
+                  <Badge variant="outline" className="px-1.5 py-0 text-[9px]">
+                    {roleLabel(user.role)}
+                  </Badge>
+                  <span className="truncate text-[10px] text-muted-foreground leading-tight">
+                    {user.email}
+                  </span>
                 </div>
               </div>
             )}

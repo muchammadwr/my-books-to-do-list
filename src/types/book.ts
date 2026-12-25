@@ -6,10 +6,13 @@ export type FilterOption = "all" | BookStatus
 
 export type ThemeMode = "light" | "dark"
 
+export type UserRole = "reader" | "finance" | "admin"
+
 export interface UserRecord {
   id: string
   name: string
   email: string
+  role?: UserRole
   passwordHash: string
   createdAt: string
 }
@@ -18,6 +21,7 @@ export interface SessionUser {
   id: string
   name: string
   email: string
+  role: UserRole
 }
 
 export interface ChapterNote {

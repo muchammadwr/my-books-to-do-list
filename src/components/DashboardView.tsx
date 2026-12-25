@@ -99,8 +99,12 @@ export function DashboardView({
     getBudgets(user.id)
   )
 
-  // Navigation state
-  const [mainSection, setMainSection] = useState<MainSection>("books")
+  // Navigation state (defaults based on user role)
+  const canAccessFinance = user.role === "finance" || user.role === "admin"
+  const canAccessBooks = user.role === "reader" || user.role === "admin"
+  const [mainSection, setMainSection] = useState<MainSection>(() =>
+    user.role === "finance" ? "financial" : "books"
+  )
   const [financeSection, setFinanceSection] =
     useState<FinanceSection>("overview")
   const [booksSection, setBooksSection] = useState<BooksSection>("all")
@@ -160,11 +164,13 @@ export function DashboardView({
 
   // ==================== NAVIGATION HANDLERS ====================
   function handleSelectFinance(sub: FinanceSection) {
+    if (!canAccessFinance) return
     setMainSection("financial")
     setFinanceSection(sub)
   }
 
   function handleSelectBooks(sub: BooksSection) {
+    if (!canAccessBooks) return
     setMainSection("books")
     if (sub === "add") {
       setEditingBook(null)
@@ -394,7 +400,7 @@ export function DashboardView({
         </header>
 
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-8 pb-14">
-          {mainSection === "financial" ? (
+          {mainSection === "financial" && canAccessFinance ? (
             <FinanceView
               section={financeSection}
               transactions={transactions}
